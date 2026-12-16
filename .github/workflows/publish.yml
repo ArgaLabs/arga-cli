@@ -60,6 +60,8 @@ jobs:
             exit 1
           fi
           uv tool run --isolated --from "${CLI_WHEELS[0]}" arga twin-runs create --help | grep -F -- '--execute-github-actions'
+          uv tool run --isolated --from "${CLI_WHEELS[0]}" arga test-runs url --help | grep -F -- '--test-config'
+          uv run --isolated --no-project --with "${CLI_WHEELS[0]}" python -I .github/scripts/check_quickstart.py
 
       - name: Publish to TestPyPI
         if: github.event_name == 'workflow_dispatch' && inputs.repository == 'testpypi'
