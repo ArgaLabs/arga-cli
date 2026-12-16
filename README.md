@@ -13,15 +13,15 @@
 - Imports, exports, validates, and summarizes agent-editable TestConfig JSON.
 - Wraps `git commit` and `git push` with Arga skip-validation helpers.
 
-## Installation 
+## Installation
 
-Install the published package from PyPI:
+Install the published package from PyPI with Python 3.12 or later.
 
 ```bash
 uv tool install arga-cli
 ```
 
-You can also install it with `pipx` or `pip`:
+If you installed with `uv` before, run `uv tool upgrade arga-cli`. You can also install with `pipx` or `pip`.
 
 ```bash
 pipx install arga-cli
@@ -36,77 +36,35 @@ arga --help
 
 ## Quick Start
 
-Authenticate:
+Start a Twin Run for one service. Sign in through your browser, confirm your workspace, and list the available twins.
 
 ```bash
 arga login
 arga whoami
-```
-
-Remove the saved device credential:
-
-```bash
-arga logout
-```
-
-The wizard's `.arga-session.json` stores run metadata and a reference to your
-normal CLI login, without copying your API key or proxy token into the project.
-Status, reset, extend, teardown, and environment updates use the current login,
-including after credential rotation. If setup used an API key without saving a
-normal CLI login, the run handle is still saved; run `arga login` with access to
-that run before resuming it. Existing sessions with embedded credentials remain
-readable, and new session writes omit those credentials.
-
-Install MCP configuration for detected agents:
-
-```bash
-arga mcp install
-```
-
-Start a new browser test in the [web app](https://app.argalabs.com/test-runs) or through the [Test Runs API](https://docs.argalabs.com/api-reference/browser-agent-create-run). Use the CLI to replay saved flows and inspect results.
-
-Provision twins directly:
-
-```bash
 arga twin-runs catalog
-TWIN_NAME=your-twin-id
+```
+
+Choose a value from the `NAME` column. This example uses `slack`. Omit `--ttl` to use your plan's default.
+
+```bash
+TWIN_NAME=slack
 arga twin-runs create --twins "$TWIN_NAME" --wait
-arga twin-runs status <run_id>
-arga twin-runs extend <run_id> --ttl 90
-arga twin-runs lock <run_id>
-arga twin-runs reset <run_id>
-arga twin-runs teardown <run_id>
 ```
 
-GitHub includes Actions simulation by default. When the catalog advertises execution, signed-in users can execute supported workflows in the same twin:
+Replace `your-run-id` with the printed `Run ID`. If the CLI stops waiting while the run is still starting, check the same run again.
 
 ```bash
-arga twin-runs create --twins github --execute-github-actions --wait
+RUN_ID=your-run-id
+arga twin-runs status "$RUN_ID"
 ```
 
-The flag requests a private run. See [GitHub Actions](https://docs.argalabs.com/features/github-actions) for setup and supported workflows.
+Once the status is `ready`, configure your app with the returned base URL and environment variables. Treat the output as credentials.
 
-Create and run saved tests:
-
-```bash
-arga tests create --name "Checkout" --run-id <demo_run_id> --repo arga-labs/app
-arga tests run <test_id> --url https://preview.example.com
-```
-
-Any of these commands accept `--json` for machine-parseable output:
+When you're finished, request cleanup. Repeat the status command until it reports `torn_down`.
 
 ```bash
-arga tests list --json
-arga test-runs get <run_id> --json
-```
-
-Inspect historical validation runs:
-
-```bash
-arga runs list --repo arga-labs/validation-server --limit 20
-arga runs status <run_id>
-arga runs logs <run_id>
-arga runs cancel <run_id>
+arga twin-runs teardown "$RUN_ID"
+arga twin-runs status "$RUN_ID"
 ```
 
 ## Command Reference
@@ -116,12 +74,11 @@ arga runs cancel <run_id>
 ```bash
 arga login
 arga whoami
-arga logout
 ```
 
 - `arga login` opens the browser to complete Arga's device authorization flow.
 - `arga whoami` verifies the saved API key and prints the authenticated account and plan information.
-- `arga logout` removes the local credential and attempts to revoke the current device on the server.
+- Run `arga logout` only when you want to sign out. It removes the local credential and attempts to revoke the current device on the server.
 
 ### Choose a generation mode
 
@@ -177,17 +134,40 @@ arga twin-runs teardown <run_id>
 
 See the [Twin Run guide](https://docs.argalabs.com/features/twins-quickstart) and [twin reference](https://docs.argalabs.com/concepts/twin-reference) for connection details.
 
+GitHub includes Actions simulation by default. When the catalog advertises execution, signed-in users can execute supported workflows in the same twin:
+
+```bash
+arga twin-runs create --twins github --execute-github-actions --wait
+```
+
+The flag requests a private run. See [GitHub Actions](https://docs.argalabs.com/features/github-actions) for setup and supported workflows.
+
+### Local project wizard
+
+Run `arga wizard` from your project directory to detect integrations, provision twins, and review changes to your local environment files.
+
+The wizard's `.arga-session.json` stores run metadata and a reference to your
+normal CLI login, without copying your API key or proxy token into the project.
+Status, reset, extend, teardown, and environment updates use the current login,
+including after credential rotation. If setup used an API key without saving a
+normal CLI login, the run handle is still saved; run `arga login` with access to
+that run before resuming it. Existing sessions with embedded credentials remain
+readable, and new session writes omit those credentials.
+
 ### Compatibility commands
 
 Existing `previews twins` commands remain available as aliases. The former hosted application preview and PR-check setup and start endpoints have been retired. For new workflows, run your application in your own environment and use `twin-runs`, `test-runs`, or `tests`.
 
 ### Scenarios, Saved Tests, and browser Test Runs
 
+Start a new browser test in the [web app](https://app.argalabs.com/test-runs) or through the [Test Runs API](https://docs.argalabs.com/api-reference/browser-agent-create-run). The CLI can replay an exported TestConfig and inspect results.
+
 ```bash
 arga test-runner scenarios list --include-presets
 arga test-runner scenarios import --file scenario.json
 arga test-runner scenarios delete <scenario_id>
 arga tests list --repo arga-labs/app
+arga tests create --name "Checkout" --run-id <demo_run_id> --repo arga-labs/app
 arga tests import --file saved-test.json
 arga tests edit <test_id>
 arga tests run <test_id> --url https://preview.example.com
@@ -202,7 +182,7 @@ arga test-runs message <run_id> "Use test@example.com"
   list/create/import/update output includes the server-recorded creation time; JSON output preserves `created_at`.
 - `arga test-runner scenarios presets` lists built-in presets from the public presets API without requiring login.
 - `tests` supports list/get/create/import/export/edit/delete/run for saved browser tests.
-- `test-runs` replays exported TestConfigs and inspects browser run history. In 0.1.24, prompt-only URL runs call a retired route. Submit a new prompt through the web app or Test Runs API.
+- `test-runs` replays exported TestConfigs and inspects browser run history. Prompt-only URL runs still call a retired route.
 - `arga scenarios ...` remains a compatibility alias for `arga test-runner scenarios`.
 
 ### TestConfig JSON
@@ -368,7 +348,7 @@ Publishing flow:
 
 - Manual TestPyPI publish: run the `Publish Package` workflow with `repository=testpypi`.
 - Automatic PyPI publish: push a tag like `v0.1.0`.
-- The workflow verifies that the tag version matches `project.version` in `pyproject.toml`, builds the package with `uv build`, and publishes with `uv publish`.
+- The workflow verifies that the tag version matches `project.version` in `pyproject.toml`, builds the package with `uv build`, checks the installed CLI and packaged quickstart, and publishes with `uv publish`.
 
 Before each release, run `uv version --bump patch` (or set the intended version
 with `uv version X.Y.Z`). Commit both `pyproject.toml` and `uv.lock` with the
